@@ -1,0 +1,12 @@
+fastapi>=0.110.0
+uvicorn>=0.29.0
+ragas>=0.1.0
+langchain>=0.2.0
+langchain-community>=0.2.0
+langchain-ollama>=0.1.0
+sentence-transformers>=2.7.0
+rouge-score>=0.1.2
+bert-score>=0.3.13
+pydantic-settings>=2.2.0
+python-dotenv>=1.0.0
+pandas>=2.2.0
