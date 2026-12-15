@@ -15,6 +15,9 @@ services:
       - "8001:8001"
     environment:
       - OLLAMA_BASE_URL=http://host.docker.internal:11434
+      - INDEX_DIR=/data/indexes
+    volumes:
+      - rag-indexes:/data/indexes
     extra_hosts:
       - "host.docker.internal:host-gateway"
     healthcheck:
@@ -36,6 +39,7 @@ services:
       - "8000:8000"
     environment:
       - NLP_SERVICE_URL=http://rag-service:8001
+      - API_KEY=dev-rag-key
     depends_on:
       rag-service:
         condition: service_healthy
@@ -58,6 +62,10 @@ services:
       - "3000:80"
     environment:
       - REACT_APP_API_URL=http://localhost:8000
+      - REACT_APP_API_KEY=dev-rag-key
     depends_on:
       backend:
         condition: service_healthy
+
+volumes:
+  rag-indexes:

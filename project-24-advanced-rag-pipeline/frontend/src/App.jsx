@@ -2,13 +2,18 @@ import React, { useState, useEffect } from "react";
 import {
   Container, Typography, TextField, Button, Box, Paper,
   Select, MenuItem, FormControl, InputLabel, Chip,
-  Accordion, AccordionSummary, AccordionDetails,
   Tab, Tabs, Alert, CircularProgress, Divider, Switch,
   FormControlLabel, Grid
 } from "@mui/material";
 import axios from "axios";
 
 const API = process.env.REACT_APP_API_URL || "http://localhost:8000";
+const API_KEY = process.env.REACT_APP_API_KEY || "dev-rag-key";
+
+const api = axios.create({
+  baseURL: API,
+  headers: { "X-API-Key": API_KEY },
+});
 
 const STRATEGIES = [
   { value: "hybrid", label: "Hybrid (BM25 + FAISS + RRF)", color: "primary" },
@@ -38,11 +43,29 @@ function SourceCard({ sources }) {
   );
 }
 
+function parseSseBlocks(buffer) {
+  const events = [];
+  const parts = buffer.split("\n\n");
+  const rest = parts.pop() || "";
+  for (const block of parts) {
+    if (!block.trim()) continue;
+    let event = "message";
+    const dataLines = [];
+    for (const line of block.split("\n")) {
+      if (line.startsWith("event:")) event = line.slice(6).trim();
+      else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+    }
+    events.push({ event, data: dataLines.join("\n") });
+  }
+  return { events, rest };
+}
+
 export default function App() {
   const [tab, setTab] = useState(0);
   const [question, setQuestion] = useState("");
   const [strategy, setStrategy] = useState("hybrid");
   const [useRerank, setUseRerank] = useState(true);
+  const [useStream, setUseStream] = useState(true);
   const [result, setResult] = useState(null);
   const [comparison, setComparison] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -51,40 +74,117 @@ export default function App() {
   const [ingestMsg, setIngestMsg] = useState("");
 
   useEffect(() => {
-    axios.get(`${API}/api/v1/rag/stats`).then(r => setStats(r.data)).catch(() => {});
+    api.get("/api/v1/rag/stats").then(r => setStats(r.data)).catch(() => {});
   }, [ingestMsg]);
+
+  const queryNonStream = async () => {
+    const r = await api.post("/api/v1/rag/query", {
+      question, strategy, rerank: useRerank,
+    });
+    setResult(r.data);
+  };
+
+  const queryStream = async () => {
+    setResult({ answer: "", sources: [], strategy, streaming: true });
+    const res = await fetch(`${API}/api/v1/rag/query/stream`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": API_KEY,
+      },
+      body: JSON.stringify({ question, strategy, rerank: useRerank }),
+    });
+
+    if (!res.ok) {
+      const detail = await res.text();
+      throw new Error(detail || `HTTP ${res.status}`);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let answer = "";
+    let meta = { strategy, sources: [] };
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parsed = parseSseBlocks(buffer);
+      buffer = parsed.rest;
+
+      for (const { event, data } of parsed.events) {
+        if (event === "meta") {
+          meta = JSON.parse(data);
+          setResult({
+            ...meta,
+            answer,
+            streaming: true,
+          });
+        } else if (event === "token") {
+          answer += JSON.parse(data);
+          setResult({
+            ...meta,
+            answer,
+            streaming: true,
+          });
+        } else if (event === "error") {
+          throw new Error(JSON.parse(data));
+        } else if (event === "done") {
+          setResult({
+            ...meta,
+            answer,
+            streaming: false,
+          });
+        }
+      }
+    }
+
+    setResult(prev => ({ ...(prev || meta), answer, streaming: false }));
+  };
 
   const query = async () => {
     if (!question.trim()) return;
-    setLoading(true); setResult(null);
+    setLoading(true);
+    setResult(null);
     try {
-      const r = await axios.post(`${API}/api/v1/rag/query`,
-        { question, strategy, rerank: useRerank });
-      setResult(r.data);
+      if (useStream) await queryStream();
+      else await queryNonStream();
     } catch (e) {
       setResult({ error: e.response?.data?.detail || e.message });
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   };
 
   const compare = async () => {
     if (!question.trim()) return;
-    setLoading(true); setComparison(null);
+    setLoading(true);
+    setComparison(null);
     try {
-      const r = await axios.post(`${API}/api/v1/rag/compare`, { question });
+      const r = await api.post("/api/v1/rag/compare", { question });
       setComparison(r.data);
     } catch (e) {
-      setComparison({ error: e.message });
-    } finally { setLoading(false); }
+      setComparison({ error: e.response?.data?.detail || e.message });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const addDoc = async () => {
     if (!docText.trim()) return;
     try {
-      const r = await axios.post(`${API}/api/v1/rag/ingest`,
-        { text: docText, source: "user-doc" });
-      setIngestMsg(`Added ${r.data.chunks_added} chunks. Total: ${r.data.total_chunks}`);
+      const r = await api.post("/api/v1/rag/ingest", {
+        text: docText, source: "user-doc",
+      });
+      setIngestMsg(
+        `Added ${r.data.chunks_added} chunks. Total: ${r.data.total_chunks}` +
+        (r.data.persisted ? " (persisted to disk)" : "")
+      );
       setDocText("");
-    } catch (e) { setIngestMsg("Failed to add document."); }
+    } catch (e) {
+      setIngestMsg(e.response?.data?.detail || "Failed to add document.");
+    }
   };
 
   const EXAMPLES = [
@@ -98,9 +198,10 @@ export default function App() {
       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
         <Typography variant="h4" fontWeight="bold">Advanced RAG Pipeline</Typography>
         {stats && (
-          <Box sx={{ display: "flex", gap: 1 }}>
+          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
             <Chip label={`${stats.total_docs} docs`} size="small" />
             <Chip label={`${stats.total_chunks} chunks`} size="small" variant="outlined" />
+            {stats.persisted && <Chip label="disk index" size="small" color="success" />}
           </Box>
         )}
       </Box>
@@ -111,7 +212,6 @@ export default function App() {
         <Tab label="Add Documents" />
       </Tabs>
 
-      {/* Query Tab */}
       {tab === 0 && (
         <Box>
           <Box sx={{ display: "flex", gap: 1, mb: 1, flexWrap: "wrap" }}>
@@ -138,18 +238,27 @@ export default function App() {
               {loading ? <CircularProgress size={20} /> : "Query"}
             </Button>
           </Box>
-          <FormControlLabel control={<Switch checked={useRerank}
-            onChange={e => setUseRerank(e.target.checked)} />}
-            label="CrossEncoder Re-ranking" />
+          <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
+            <FormControlLabel control={<Switch checked={useRerank}
+              onChange={e => setUseRerank(e.target.checked)} />}
+              label="CrossEncoder Re-ranking" />
+            <FormControlLabel control={<Switch checked={useStream}
+              onChange={e => setUseStream(e.target.checked)} />}
+              label="Stream answer (SSE)" />
+          </Box>
 
           {result && (
             <Paper sx={{ p: 2, mt: 2 }}>
-              {result.error ? <Alert severity="error">{result.error}</Alert> : (
+              {result.error ? <Alert severity="error">{String(result.error)}</Alert> : (
                 <>
-                  <Typography variant="body1" sx={{ mb: 1 }}>{result.answer}</Typography>
+                  <Typography variant="body1" sx={{ mb: 1, whiteSpace: "pre-wrap" }}>
+                    {result.answer}
+                    {result.streaming && <CircularProgress size={14} sx={{ ml: 1 }} />}
+                  </Typography>
                   <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mb: 1 }}>
                     <Chip label={`Strategy: ${result.strategy}`} size="small" color="primary" />
                     {result.reranked && <Chip label="Re-ranked" size="small" color="success" />}
+                    {result.streaming && <Chip label="Streaming…" size="small" color="info" />}
                     {result.retries > 0 && <Chip label={`Retried ${result.retries}x`} size="small" color="warning" />}
                     {result.rewritten_question && (
                       <Chip label={`Rewritten: "${result.rewritten_question}"`} size="small" variant="outlined" />
@@ -173,7 +282,6 @@ export default function App() {
         </Box>
       )}
 
-      {/* Compare Tab */}
       {tab === 1 && (
         <Box>
           <Box sx={{ display: "flex", gap: 1, mb: 2 }}>
@@ -184,6 +292,7 @@ export default function App() {
               {loading ? <CircularProgress size={20} /> : "Compare All"}
             </Button>
           </Box>
+          {comparison?.error && <Alert severity="error">{String(comparison.error)}</Alert>}
           {comparison?.comparison && (
             <Grid container spacing={2}>
               {Object.entries(comparison.comparison).map(([strat, data]) => (
@@ -209,12 +318,11 @@ export default function App() {
         </Box>
       )}
 
-      {/* Add Documents Tab */}
       {tab === 2 && (
         <Box>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-            Add text documents to the knowledge base. The RAG pipeline will answer
-            questions about these documents.
+            Add text documents to the knowledge base. Chunks are embedded and saved
+            under <code>rag-service/indexes/</code> so they survive restarts.
           </Typography>
           <TextField fullWidth multiline rows={6}
             label="Paste document text here"
@@ -223,7 +331,14 @@ export default function App() {
           <Button variant="contained" onClick={addDoc} disabled={!docText.trim()}>
             Add to Knowledge Base
           </Button>
-          {ingestMsg && <Alert severity="success" sx={{ mt: 1 }}>{ingestMsg}</Alert>}
+          {ingestMsg && (
+            <Alert
+              severity={String(ingestMsg).toLowerCase().includes("fail") || String(ingestMsg).includes("Invalid") ? "error" : "success"}
+              sx={{ mt: 1 }}
+            >
+              {ingestMsg}
+            </Alert>
+          )}
         </Box>
       )}
     </Container>

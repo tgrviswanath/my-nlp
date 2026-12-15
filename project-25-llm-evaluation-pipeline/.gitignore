@@ -4,6 +4,7 @@ __pycache__/
 venv/
 .env
 eval-service/reports/
+eval-service/data/
 node_modules/
 frontend/build/
 .DS_Store

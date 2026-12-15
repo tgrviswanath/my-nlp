@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     LORA_ALPHA: int = 16
     LEARNING_RATE: float = 2e-4
     NUM_EPOCHS: int = 1
+    FEEDBACK_DIR: str = "data"
+    # When true, human preference pairs are prepended to the HF DPO dataset
+    USE_FEEDBACK_FOR_DPO: bool = True
 
     class Config:
         env_file = ".env"

@@ -7,5 +7,6 @@ langchain-community==0.2.6
 sentence-transformers==3.0.1
 faiss-cpu==1.8.0
 duckduckgo-search==6.1.7
+# If duckduckgo-search fails to build on Windows, use: pip install duckduckgo-search==5.3.1
 ollama==0.2.1
 numpy==1.26.4

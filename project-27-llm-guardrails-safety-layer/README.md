@@ -44,3 +44,17 @@ cd frontend && npm install && npm start
 ```bash
 docker-compose up --build
 ```
+
+## Tests
+
+```bash
+# Real guardrail cases (injection blocked, PII redacted)
+cd guardrails-service
+pip install fastapi pydantic-settings pytest
+pytest ../tests/guardrails-service -v
+
+# Backend gateway
+cd backend
+pip install -r requirements.txt pytest httpx
+pytest ../tests/backend -v
+```

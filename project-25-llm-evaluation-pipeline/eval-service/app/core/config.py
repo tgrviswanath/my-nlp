@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     EMBED_MODEL: str = "all-MiniLM-L6-v2"
     OLLAMA_MODEL: str = "llama3.2"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
+    DATA_DIR: str = "data"
 
     class Config:
         env_file = ".env"

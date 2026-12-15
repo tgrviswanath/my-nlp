@@ -1,9 +1,22 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-from app.core.service import query_rag, compare_strategies, ingest, get_stats
 import httpx
 
-router = APIRouter(prefix="/api/v1", tags=["rag"])
+from app.core.auth import require_api_key
+from app.core.service import (
+    compare_strategies,
+    get_stats,
+    ingest,
+    query_rag,
+    stream_rag,
+)
+
+router = APIRouter(
+    prefix="/api/v1",
+    tags=["rag"],
+    dependencies=[Depends(require_api_key)],
+)
 
 
 def _handle(e):
@@ -29,6 +42,23 @@ class IngestInput(BaseModel):
 async def rag_query(body: QueryInput):
     try:
         return await query_rag(body.question, body.strategy, body.rerank)
+    except Exception as e:
+        _handle(e)
+
+
+@router.post("/rag/query/stream")
+async def rag_query_stream(body: QueryInput):
+    """Proxy SSE answer stream from the RAG service."""
+    try:
+        return StreamingResponse(
+            stream_rag(body.question, body.strategy, body.rerank),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+            },
+        )
     except Exception as e:
         _handle(e)
 

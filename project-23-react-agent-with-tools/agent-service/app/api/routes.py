@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from app.core.agent import run
 from app.core.knowledge import add_document, get_stats
-from app.core.tools import TOOLS
+from app.core.tools import TOOLS, get_tool_schemas
 
 router = APIRouter(prefix="/api/v1", tags=["agent"])
 
@@ -43,12 +43,18 @@ def add_doc(body: DocInput):
 
 @router.get("/agent/tools")
 def list_tools():
-    """List all available tools with descriptions."""
+    """List all available tools with descriptions + JSON schemas."""
     return {
         "tools": [
-            {"name": name, "description": desc}
-            for name, (_, desc) in TOOLS.items()
-        ]
+            {
+                "name": name,
+                "description": desc,
+                "parameters": params,
+            }
+            for name, (_, desc, params) in TOOLS.items()
+        ],
+        "function_calling_schemas": get_tool_schemas(),
+        "protocol": "json_tool_call",
     }
 
 

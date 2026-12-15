@@ -54,16 +54,34 @@ cd frontend && npm install && npm start
 ## Usage
 
 1. Click **Start SFT** — trains TinyLlama on Alpaca (instruction tuning)
-2. Click **Start DPO** — aligns SFT model on HH-RLHF preference pairs
-3. Enter a prompt → **Compare** — see responses from base / SFT / DPO side-by-side
+2. Enter a prompt → **Compare** — see responses from base / SFT / DPO side-by-side
+3. **👍 / 👎** answers — when the same prompt has an up and a down, a DPO pair is saved
+4. Click **Start DPO** — aligns on HH-RLHF **plus** human preference pairs (`USE_FEEDBACK_FOR_DPO`)
+
+## Human feedback → DPO
+
+| Action | Effect |
+|--------|--------|
+| 👍 on a model answer | Mark as *chosen* candidate |
+| 👎 on another answer (same prompt) | Mark as *rejected* → pair written to `training/data/` |
+| Start DPO | Merges feedback pairs ahead of HH-RLHF samples |
 
 ## API
 
 ```
-POST /api/v1/train/sft       → start SFT training (background thread)
-POST /api/v1/train/dpo       → start DPO training (requires SFT adapter)
-GET  /api/v1/train/status    → { stage, progress, loss, error }
-POST /api/v1/train/compare   → { prompt } → { base_ollama, sft_model, dpo_model }
+POST /api/v1/train/sft              → start SFT training (background thread)
+POST /api/v1/train/dpo              → start DPO training (requires SFT adapter)
+GET  /api/v1/train/status           → { stage, progress, loss, error }
+POST /api/v1/train/compare          → { prompt } → { base_ollama, sft_model, dpo_model }
+POST /api/v1/train/feedback         → { prompt, model, response, rating: up|down }
+GET  /api/v1/train/feedback/stats   → counts + file paths
+GET  /api/v1/train/feedback/pairs   → exported preference pairs
+```
+
+## Tests
+```bash
+cd training && pip install pytest pydantic-settings && pytest ../tests/training -v
+cd backend && pip install -r requirements.txt pytest httpx && pytest ../tests/backend -v
 ```
 
 ## Docker

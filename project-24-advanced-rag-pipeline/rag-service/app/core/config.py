@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     TOP_K: int = 5
     USE_HYDE: bool = True
+    # Disk-backed FAISS + chunk metadata (survives restarts)
+    INDEX_DIR: str = "indexes"
 
     class Config:
         env_file = ".env"

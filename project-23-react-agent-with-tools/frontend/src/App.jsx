@@ -23,7 +23,15 @@ function StepTrace({ steps }) {
           <AccordionDetails>
             {s.thought && <Typography variant="body2"><b>Thought:</b> {s.thought}</Typography>}
             {s.tool && <Typography variant="body2" sx={{ mt: 0.5 }}><b>Tool:</b> <Chip label={s.tool} size="small" color="primary" /></Typography>}
-            {s.tool_input && <Typography variant="body2" sx={{ mt: 0.5 }}><b>Input:</b> {s.tool_input}</Typography>}
+            {s.protocol && <Chip label={s.protocol} size="small" variant="outlined" sx={{ ml: 1 }} />}
+            {s.tool_args && (
+              <Typography variant="body2" sx={{ mt: 0.5 }}>
+                <b>Args (JSON):</b> {JSON.stringify(s.tool_args)}
+              </Typography>
+            )}
+            {s.tool_input && !s.tool_args && (
+              <Typography variant="body2" sx={{ mt: 0.5 }}><b>Input:</b> {s.tool_input}</Typography>
+            )}
             {s.observation && <Typography variant="body2" sx={{ mt: 0.5, whiteSpace: "pre-wrap" }}><b>Observation:</b> {s.observation}</Typography>}
           </AccordionDetails>
         </Accordion>

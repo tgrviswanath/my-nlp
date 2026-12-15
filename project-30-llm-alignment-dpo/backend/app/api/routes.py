@@ -1,6 +1,14 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from app.core.service import start_sft, start_dpo, get_status, compare
+from app.core.service import (
+    start_sft,
+    start_dpo,
+    get_status,
+    compare,
+    submit_feedback,
+    feedback_stats,
+    list_pairs,
+)
 import httpx
 
 router = APIRouter(prefix="/api/v1", tags=["training"])
@@ -46,5 +54,36 @@ class CompareInput(BaseModel):
 async def compare_models(body: CompareInput):
     try:
         return await compare(body.prompt)
+    except Exception as e:
+        _handle(e)
+
+
+class FeedbackInput(BaseModel):
+    prompt: str
+    model: str
+    response: str
+    rating: str
+
+
+@router.post("/train/feedback")
+async def feedback(body: FeedbackInput):
+    try:
+        return await submit_feedback(body.model_dump())
+    except Exception as e:
+        _handle(e)
+
+
+@router.get("/train/feedback/stats")
+async def stats():
+    try:
+        return await feedback_stats()
+    except Exception as e:
+        _handle(e)
+
+
+@router.get("/train/feedback/pairs")
+async def pairs():
+    try:
+        return await list_pairs()
     except Exception as e:
         _handle(e)

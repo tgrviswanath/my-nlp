@@ -94,11 +94,40 @@ GET  /api/v1/stats
 - "What is the square root of 1764?"
 - First add a document, then ask questions about it
 
+## Structured Tool Calling (JSON)
+
+The agent prefers **function-calling style JSON** (interview-relevant):
+
+```json
+{"thought": "Need math", "tool_call": {"name": "calculator", "arguments": {"expression": "2**16"}}}
+```
+
+```json
+{"thought": "Done", "final_answer": "65536"}
+```
+
+Legacy `Thought:` / `Action:` / `Action Input:` text is still accepted as a fallback.
+`GET /api/v1/tools` returns OpenAI-style `function_calling_schemas`.
+
 ## Key Concepts Demonstrated
 
 - ReAct (Reason + Act + Observe) loop
 - LangGraph with conditional edges and cycles
-- Tool use — LLM decides which tool to call
+- Structured JSON tool calls (+ legacy text fallback)
 - Multi-step reasoning trace visible in UI
-- Agent stopping condition (Final Answer)
+- Agent stopping condition (`final_answer`)
 - FAISS knowledge base for document Q&A
+
+## Tests
+
+```bash
+# Agent service (calculator + JSON parser + mocked ReAct loop)
+cd agent-service
+pip install -r requirements.txt pytest
+pytest ../tests/agent-service -v
+
+# Backend gateway
+cd backend
+pip install -r requirements.txt pytest httpx
+pytest ../tests/backend -v
+```
