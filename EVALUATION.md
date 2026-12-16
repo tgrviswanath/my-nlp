@@ -103,12 +103,14 @@ Unusually complete curriculum for a personal NLP repo. Main drag is repo hygiene
 | Item | Status |
 |------|--------|
 | Project 24 persist + API key + SSE streaming | Done |
+| Project 24 **Chroma** vector backend | Done (default; FAISS still optional) |
 | Root `EVALUATION.md` | Done |
 | Stronger tests (23 / 24 / 27) | Done |
 | Structured JSON tool calling (project 23) | Done |
 | Deploy guide (project 24 `DEPLOY.md`) | Done (guide; cloud deploy is manual) |
 | Prompt–eval loop (project 25) | Done |
 | Human thumbs → DPO pairs (project 30) | Done |
+| Project 12 Render + Groq | Code ready; deploy deferred by owner |
 | Nested Git fix (01–22) | Deferred (by owner); 23–30 already pushed |
 
 ---

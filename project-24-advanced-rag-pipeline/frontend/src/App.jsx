@@ -16,7 +16,7 @@ const api = axios.create({
 });
 
 const STRATEGIES = [
-  { value: "hybrid", label: "Hybrid (BM25 + FAISS + RRF)", color: "primary" },
+  { value: "hybrid", label: "Hybrid (BM25 + Chroma + RRF)", color: "primary" },
   { value: "hyde", label: "HyDE (Hypothetical Doc)", color: "secondary" },
   { value: "multi_query", label: "Multi-Query Expansion", color: "success" },
   { value: "agentic", label: "Agentic RAG (Self-Correcting)", color: "warning" },
@@ -201,7 +201,10 @@ export default function App() {
           <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
             <Chip label={`${stats.total_docs} docs`} size="small" />
             <Chip label={`${stats.total_chunks} chunks`} size="small" variant="outlined" />
-            {stats.persisted && <Chip label="disk index" size="small" color="success" />}
+            {stats.vector_backend && (
+              <Chip label={stats.vector_backend} size="small" color="primary" variant="outlined" />
+            )}
+            {stats.persisted && <Chip label="persisted" size="small" color="success" />}
           </Box>
         )}
       </Box>

@@ -1,5 +1,5 @@
 """
-Hybrid Search: Dense (FAISS) + Sparse (BM25) with Reciprocal Rank Fusion (RRF).
+Hybrid Search: Dense (Chroma/FAISS) + Sparse (BM25) with Reciprocal Rank Fusion (RRF).
 
 RRF score = sum(1 / (k + rank_i)) for each retrieval method.
 Default k=60 is the standard RRF constant that works well in practice.
@@ -36,7 +36,7 @@ def _rrf_fuse(dense_results: list[dict], bm25_results: list[dict], k: int = 60) 
 
 def hybrid_search(query: str, top_k: int = None) -> list[dict]:
     """
-    Retrieve using both FAISS (dense) and BM25 (sparse),
+    Retrieve using dense (Chroma by default) + BM25 (sparse),
     then fuse rankings with RRF and return top_k results.
     """
     k = top_k or settings.TOP_K

@@ -2,8 +2,8 @@
 
 Hybrid search RAG with HyDE, multi-query expansion, cross-encoder reranking, and agentic RAG fallback.
 
-**Production-oriented upgrades in this project:**
-- Disk-persisted FAISS + BM25 index (`rag-service/indexes/`)
+**Production-oriented upgrades:**
+- **Chroma** persistent vector DB (default) + BM25 hybrid / RRF
 - API key auth on the backend (`X-API-Key`)
 - Streaming answers over SSE (`POST /api/v1/rag/query/stream`)
 
@@ -11,21 +11,26 @@ Hybrid search RAG with HyDE, multi-query expansion, cross-encoder reranking, and
 
 ```
 Frontend :3000  →  Backend :8000  →  RAG Service :8001  →  Ollama :11434
-  React/MUI        FastAPI/httpx      LangChain RAG          llama3.2 (local)
-  X-API-Key          API_KEY gate       BM25 + FAISS hybrid
+  React/MUI        FastAPI/httpx      Hybrid RAG            llama3.2 (local)
+  X-API-Key          API_KEY gate       Chroma + BM25
   SSE stream                            HyDE / multi-query
-                                        indexes/ on disk
+                                        indexes/chroma/
 ```
 
 ## Features
-- Hybrid BM25 + FAISS retrieval (RRF fusion)
-- HyDE (Hypothetical Document Embeddings)
-- Multi-query expansion
-- Cross-encoder reranking
-- Agentic RAG with self-correction
-- Persistent index (survives restart)
-- Backend API key (`X-API-Key`)
-- Streaming answers (SSE)
+- Hybrid BM25 + **Chroma** dense retrieval (RRF fusion)
+- Optional `VECTOR_BACKEND=faiss` legacy path
+- HyDE, multi-query, cross-encoder reranking, agentic RAG
+- Persistent Chroma collection (survives restart)
+- Backend API key + SSE streaming
+
+## Vector backend
+
+| Env | Value | Notes |
+|-----|--------|------|
+| `VECTOR_BACKEND` | `chroma` (default) | PersistentClient under `indexes/chroma/` |
+| `VECTOR_BACKEND` | `faiss` | Legacy FAISS files under `indexes/` |
+| `CHROMA_COLLECTION` | `rag_chunks` | Collection name |
 
 ## Auth
 
@@ -35,8 +40,6 @@ Default local key: `dev-rag-key`
 |----------|----------------------|-------------|
 | Backend  | `API_KEY`            | checks it   |
 | Frontend | `REACT_APP_API_KEY`  | sends it    |
-
-Set `API_KEY=` (empty) on the backend to disable auth for local demos.
 
 ## Local Run
 
@@ -71,23 +74,25 @@ npm install && npm start
 
 | Method | Path | Notes |
 |--------|------|-------|
-| POST | `/api/v1/rag/ingest` | Index text; persisted to disk |
+| POST | `/api/v1/rag/ingest` | Index text into Chroma + BM25 |
 | POST | `/api/v1/rag/query` | Non-streaming RAG |
 | POST | `/api/v1/rag/query/stream` | SSE: `meta` → `token*` → `done` |
 | POST | `/api/v1/rag/compare` | Side-by-side strategies |
-| GET | `/api/v1/rag/stats` | Chunk/doc counts + `persisted` |
-
-All `/api/v1/*` routes require `X-API-Key` when `API_KEY` is set. `/health` stays open.
+| GET | `/api/v1/rag/stats` | Includes `vector_backend`, `chroma_path` |
 
 ## Docker
 ```bash
 docker-compose up --build
 ```
 
-Index data is stored in the `rag-indexes` volume.
+Chroma + BM25 data live in the `rag-indexes` volume (`VECTOR_BACKEND=chroma`).
 
 ## Tests
 ```bash
+cd rag-service
+pip install -r requirements.txt pytest
+pytest ../tests/rag-service -v
+
 cd backend
 pip install -r requirements.txt pytest httpx
 pytest ../tests/backend -v

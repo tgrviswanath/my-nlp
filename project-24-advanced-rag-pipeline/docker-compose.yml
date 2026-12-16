@@ -16,6 +16,8 @@ services:
     environment:
       - OLLAMA_BASE_URL=http://host.docker.internal:11434
       - INDEX_DIR=/data/indexes
+      - VECTOR_BACKEND=chroma
+      - CHROMA_COLLECTION=rag_chunks
     volumes:
       - rag-indexes:/data/indexes
     extra_hosts:

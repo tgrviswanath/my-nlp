@@ -5,6 +5,7 @@ venv/
 .env
 rag-service/models/
 rag-service/indexes/
+rag-service/indexes/chroma/
 node_modules/
 frontend/build/
 .DS_Store
